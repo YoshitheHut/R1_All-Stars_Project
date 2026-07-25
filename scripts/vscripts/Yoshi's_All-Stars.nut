@@ -2,16 +2,14 @@
 //const LEGION_MODEL = "models/titans/heavy/titan_heavy_deadbolt.mdl"
 function main()
 {
-	Globalize( titan_dash_mathematics )
 	Globalize( MasterTitanCreation )
 	printl( "STAAAARRRRSSSS" )
+	//IncludeFile("AS_create_scorch")
 
-	//IncludeFile( "sv_create_legion" )
-	//IncludeFile( "AutoRunHandler" )
 	
 }
 
-function MasterTitanCreation( file, type, emb_ove, unl_lv, p_name, p_desc, t_img_imc, t_img_mcor, c_name, c_desc, c_img, s_s, s_a, s_h, s_b, ref_rodeo, titan_mdl, hatch_mdl, rodeo_num, coop_img )
+function MasterTitanCreation( file, type, emb_ove, unl_lv, p_name, p_desc, t_img_imc, t_img_mcor, c_name, c_desc, c_img, s_s, s_a, s_h, s_b, ref_rodeo, titan_mdl, hatch_mdl, rodeo_num, coop_img, off_weap_overrides )
 {
 	//local modded_titan_table = {}
 
@@ -58,28 +56,19 @@ function MasterTitanCreation( file, type, emb_ove, unl_lv, p_name, p_desc, t_img
 	titan_array_name.rodeo_hitbox_number <- rodeo_num // s
 	titan_array_name.coop_img <- coop_img // t
 
+	titan_array_name.offhand_override <- off_weap_overrides // u
+
 	MasterModdedTitans.append(titan_array_name)
-	//MasterTitanTable.titan_array_name <- titan_array_name
 
 	printt( titan_array_name )
-	//setUp( 2 )
-	//setUp( 0 )
+	
 	::Titans_Enum_Placement <- ::Titans_Enum_Placement + 1
 	printl(::Titans_Enum_Placement)
 	
 	add_setfile_persistance( file, ::Titans_Enum_Placement )
 	//CreateBlackMarketModdedItems( Titans_Enum_Placement - BASE_TITAN_COUNT )
 }
-//holy shit i almost had the entire alphabet [ u v w x y z ]
-
-function titan_dash_mathematics( requested_dashes )
-{
-	local dash_maxima = 100
-
-	local dash_drain = dash_maxima / requested_dashes
-
-	return dash_drain
-}
+//holy shit i almost had the entire alphabet [ v w x y z ]
 
 main()
 
