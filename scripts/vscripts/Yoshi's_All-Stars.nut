@@ -4,12 +4,12 @@ function main()
 {
 	Globalize( MasterTitanCreation )
 	printl( "STAAAARRRRSSSS" )
-	//IncludeFile("AS_create_scorch")
+	//IncludeFile("AS_create_legion")
 
 	
 }
 
-function MasterTitanCreation( file, type, emb_ove, unl_lv, p_name, p_desc, t_img_imc, t_img_mcor, c_name, c_desc, c_img, s_s, s_a, s_h, s_b, ref_rodeo, titan_mdl, hatch_mdl, rodeo_num, coop_img, off_weap_overrides )
+function MasterTitanCreation( file, type, emb_ove, unl_lv, p_name, p_desc, t_img_imc, t_img_mcor, c_name, c_desc, c_img, s_s, s_a, s_h, s_b, ref_rodeo, titan_mdl, hatch_mdl, rodeo_num, coop_img, off_weap_overrides, hud_c_name, hud_c_hint, custom_core_start, custom_core_end )
 {
 	//local modded_titan_table = {}
 
@@ -58,6 +58,11 @@ function MasterTitanCreation( file, type, emb_ove, unl_lv, p_name, p_desc, t_img
 
 	titan_array_name.offhand_override <- off_weap_overrides // u
 
+	titan_array_name.hud_core_name <- hud_c_name // v
+	titan_array_name.hud_core_hint <- hud_c_hint // w
+	titan_array_name.core_start <- custom_core_start // x
+	titan_array_name.core_end <- custom_core_end // y
+
 	MasterModdedTitans.append(titan_array_name)
 
 	printt( titan_array_name )
@@ -68,7 +73,7 @@ function MasterTitanCreation( file, type, emb_ove, unl_lv, p_name, p_desc, t_img
 	add_setfile_persistance( file, ::Titans_Enum_Placement )
 	//CreateBlackMarketModdedItems( Titans_Enum_Placement - BASE_TITAN_COUNT )
 }
-//holy shit i almost had the entire alphabet [ v w x y z ]
+//holy shit i almost had the entire alphabet [ z ]
 
 main()
 
