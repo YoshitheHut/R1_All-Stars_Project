@@ -289,7 +289,7 @@ function StartDashCore( player )
 	player.SetDodgePowerDelayScale( 0.05 )
 	player.SetPowerRegenRateScale( 16.0 )
 }
-
+/*
 function EndMissileCore( soul )
 {
 	local titan = soul.GetTitan()
@@ -359,7 +359,7 @@ function StartSmartCore( soul )//do i use minigun....do i use XO16? do i use... 
 
 	//titan.GiveWeapon( "mp_weapon_mega3", ["smart_core"] )//super smort
 	//shit, i got a calculating bitfield error, hol on. the _passives_shared doesnt include gun passives though..., not so smort now ;-;
-}
+}*/
 
 /*
 function EndBulletStormCore( soul )
@@ -388,7 +388,7 @@ function StartBulletStormCore( soul )//do i use minigun....do i use XO16? do i u
 	thread ReplaceTitanWeapon( titan, "mp_titanweapon_xo16", ["bullet_storm"], "primary" )
 }
 */
-
+/*
 function EndPiercerCore( soul )
 {
 	local titan = soul.GetTitan()
@@ -451,7 +451,7 @@ function StartFlightCore( soul )
 	thread ReplaceTitanWeapon( titan, player_ordnance, [ "mod_ordnance_core", "burn_mod_titan_salvo_rockets" ], "ordnance" )
 	thread ReplaceTitanWeapon( titan, player_tactical, [ "mod_ordnance_core", "burn_mod_titan_shoulder_rockets" ], "special" )
 }
-
+*/
 function HoverTitanWizardry( player, soul, vel_z )
 {
 	local subtractor = 10
