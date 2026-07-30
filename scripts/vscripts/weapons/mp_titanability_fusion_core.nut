@@ -11,7 +11,7 @@ PrecacheParticleSystem( EMP_CORE_EFFECT )
 
 is_hovering	<- false
 
-player <- self.GetWeaponOwner()
+//player <- self.GetWeaponOwner()
 
 primary_before_replace <- "mp_titanweapon_xo16"
 ordnance_before_replace <- "mp_titanweapon_salvo_rockets"
@@ -452,14 +452,14 @@ function StartFlightCore( soul )
 	thread ReplaceTitanWeapon( titan, player_tactical, [ "mod_ordnance_core", "burn_mod_titan_shoulder_rockets" ], "special" )
 }
 */
-function HoverTitanWizardry( player, soul, vel_z )
+function HoverTitanWizardry( titan, soul, vel_z )
 {
 	local subtractor = 10
 	local seconds_flight_ease = 0.05
 	//player.kv.gravity = 0.0
-	local vel = player.GetVelocity()
+	local vel = titan.GetVelocity()
 	vel.z = vel_z
-	player.SetVelocity( vel )
+	titan.SetVelocity( vel )
 	wait( seconds_flight_ease )
 	//player.kv.gravity = 0.0
 	if ( vel_z > 3 && is_hovering == true )
@@ -472,12 +472,12 @@ function HoverTitanWizardry( player, soul, vel_z )
 		{
 			vel_z -= subtractor
 		}
-		HoverTitanWizardry( player, soul, vel_z )
+		HoverTitanWizardry( titan, soul, vel_z )
 		return
 	}
 	else if ( is_hovering == true ) //TitanCoreInUse( player )
 	{
-		HoverTitanWizardry( player, soul, vel_z )
+		HoverTitanWizardry( titan, soul, vel_z )
 		return
 	}
 	return
@@ -511,7 +511,7 @@ function TakePlayerWeapons( soul, weapon_type )
 			local weapon = titan.GetOffhandWeapon( 0 )
 			if ( weapon != null )
 			{
-				titan.TakeWeapon( weapon )
+				titan.TakeOffhandWeapon( 0 )
 			}
 			return
 		
@@ -519,7 +519,7 @@ function TakePlayerWeapons( soul, weapon_type )
 			local weapon = titan.GetOffhandWeapon( 1 )
 			if ( weapon != null )
 			{
-				titan.TakeWeapon( weapon )
+				titan.TakeOffhandWeapon( 1 )
 			}
 			return
 	}
