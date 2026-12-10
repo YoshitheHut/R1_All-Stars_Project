@@ -20,6 +20,7 @@ IncludeScript( "_utility_ui" )
 IncludeScript( "_utility_shared_all" )
 IncludeScript( "_settings" ) // UI script doesn't need everything in this, reorganize
 IncludeScript( "_ui_vars" )
+IncludeScript( "_survival_skill_tree" )
 IncludeFile( "_persistentdata" )
 IncludeFile( "_items" )
 IncludeFile( "_playlist" )
@@ -33,6 +34,7 @@ IncludeFile( "_challenges_shared")
 IncludeScript( "_loadouts" )
 IncludeFile( "_stats_shared" )
 IncludeFile( "_challenges_content")
+IncludeFile( "_achievements" )
 IncludeFile( "_xp" )
 IncludeFile( "ui/_footer" )
 IncludeScript( "ui/menu_dev" )
@@ -41,11 +43,13 @@ IncludeScript( "ui/_loadout_shared" )
 IncludeFile( "ui/menu_image_walk_through" )
 IncludeFile( "ui/menu_main" )
 IncludeFile( "ui/menu_serverbrowser" )
+IncludeFile( "ui/menu_serverbrowser_tiles" )
 IncludeFile( "ui/menu_addons")
-IncludeFile( "ui/menu_hud_settings")
-IncludeFile( "ui/menu_hud_settings_r1d")
+IncludeFile( "ui/menu_hud_settings" )
+IncludeFile( "ui/menu_hud_settings_r1d" )
 IncludeFile( "ui/menu_vote" )
 IncludeFile( "ui/menu_vote_target" )
+IncludeFile( "ui/menu_survival_skills" )
 IncludeFile( "ui/menu_options" )
 IncludeFile( "ui/menu_black_market_main" )
 IncludeFile( "ui/menu_black_market" )
@@ -98,6 +102,7 @@ IncludeFile( "ui/menu_advocate_letter" )
 IncludeFile( "ui/menu_credits" )
 IncludeFile( "ui/menu_map_select" )
 IncludeFile( "ui/menu_mode_select" )
+IncludeFile( "ui/menu_mode_variants" )
 IncludeFile( "ui/menu_ranked_mode_info" )
 IncludeScript( "_pdef_client" )
 
@@ -148,7 +153,6 @@ function main()
 	uiGlobal.starsPanelVisible <- false
 	uiGlobal.ui_ChallengeProgress <- {}
 	uiGlobal.doTraining <- false
-	uiGlobal.setServerPublicNextPrivateLobby <- false
 	uiGlobal.selectedVote <- -1
 
 	RegisterSignal( "LevelShutdown" )
@@ -171,9 +175,6 @@ function main()
 	SmartGlass_SetGameState( "MainMenu" )
 	SmartGlass_SetScriptVersion( 1 )
 
-	if(GetConVarInt("debugvpkprecache") == 0) {
-		ClientCommand("debugvpkprecache mp_angel_city")
-	}
 
 	//RegisterButtonPressedCallback( BUTTON_SHOULDER_LEFT, ButtonCallback_MenuShoulderLeft )
 	//RegisterButtonPressedCallback( BUTTON_SHOULDER_RIGHT, ButtonCallback_MenuShoulderRight )
@@ -598,12 +599,6 @@ function UICodeCallback_LevelLoadingFinished( error )
 	if ( !IsLobby() )
 		InitRankGracePeriodEndTime()
 
-	if( uiGlobal.setServerPublicNextPrivateLobby )
-	{
-		uiGlobal.setServerPublicNextPrivateLobby <- false
-		ClientCommand( "hide_server 0" )
-	}
-
 	uiGlobal.loadingLevel = null
 	Signal( uiGlobal.signalDummy, "LevelFinishedLoading" )
 	if ( IsConnected() )
@@ -630,6 +625,7 @@ function UICodeCallback_LevelInit( levelname )
 		uiGlobal.itemsInitialized <- true
 		InitStatsTables()
 		CreateChallenges()
+		CreateAchievements()
 	}
 
 	if ( uiGlobal.matchmaking )
@@ -687,10 +683,10 @@ function UICodeCallback_LevelInit( levelname )
 		    if ( ShouldShowBurnCardMenu() )
 		    	AdvanceMenu( GetMenu( "BurnCards_pickcard" ) )
 
-			if ( gameModeString != "ps" ) //JFS. For R2 maybe try checking against Riff settings to see if Titans are disabled or not.
+			if ( gameModeString != PILOT_SKIRMISH && gameModeString != LIVE_FIRE && gameModeString != GUN_GAME ) //JFS. For R2 maybe try checking against Riff settings to see if Titans are disabled or not.
 				AdvanceMenu( GetMenu( "TitanLoadoutsMenu" ) )
 
-			if ( !IsTitanOnlyMode() )
+			if ( !IsTitanOnlyMode() && gameModeString != GUN_GAME )
 				AdvanceMenu( GetMenu( "PilotLoadoutsMenu" ) )
 	    }
 	    else
@@ -698,8 +694,14 @@ function UICodeCallback_LevelInit( levelname )
 		    SetLoadoutSelectionFinished()
 	    }
 
-		Assert( gameModeString in gameModesStringToIdMap, "'" + gameModeString + "' must exist in gameModesStringToIdMap table" )
-	    local gameModeId = gameModesStringToIdMap[gameModeString]
+		local gameModeId
+		if ( isLobby && ( gameModeString == VARIETY_PACK || gameModeString == "all_mini" ) )
+			gameModeId = gameModesStringToIdMap[CAMPAIGN]
+		else
+		{
+			Assert( gameModeString in gameModesStringToIdMap, "'" + gameModeString + "' must exist in gameModesStringToIdMap table" )
+			gameModeId = gameModesStringToIdMap[gameModeString]
+		}
 
 	    local mapId = eMaps.invalid
 	    if ( levelname in getconsttable().eMaps )
@@ -851,6 +853,13 @@ function UICodeCallback_NavigateBack()
 					    return
 			    }
 
+				if ( "navBackFunc" in uiGlobal.activeMenu.s )
+				{
+					uiGlobal.activeMenu.s.navBackFunc.acall( [ uiGlobal.activeMenu.s.scope ] )
+					printt( "Called navBackFunc for:", uiGlobal.activeMenu.GetName() )
+					return
+				}
+
 			    CloseTopMenu()
 		    }
 	    }
@@ -908,6 +917,17 @@ function GetMenu( menuName )
 function UICodeCallback_ControllerModeChanged( controllerModeEnabled )
 {
 	//printt( "CONTROLLER! " + controllerModeEnabled + ", " + IsControllerModeActive() )
+
+	local menu = uiGlobal.activeMenu
+	if ( !menu )
+		return
+
+	if ( "inputModeChangedFunc" in menu.s )
+	{
+		menu.s.inputModeChangedFunc.acall( [ menu.s.scope ] )
+		printt( "Called inputModeChangedFunc for:", menu.GetName() )
+		return
+	}
 }
 
 function UICodeCallback_OnVideoOver()
@@ -1008,11 +1028,13 @@ function InitMenus()
 	AddMenu( "ModesMenu", "resource/ui/menus/mode_select.menu" )
 	AddMenu( "MatchSettingsMenu", "resource/ui/menus/match_settings.menu" )
 	AddMenu( "ServerBrowserMenu", "resource/ui/menus/server_browser.menu", "#FIND_MATCH" )
+	AddMenu( "ServerBrowserTilesMenu", "resource/ui/menus/server_browser_tiles.menu", "#FIND_MATCH" )
 	AddMenu( "Addons", "resource/ui/menus/addons.menu", "ADDONS" )
 	AddMenu( "HudSettingsMenu", "resource/ui/menus/hudsettings.menu", "#HUD_SETTINGS" )
 	AddMenu( "HudSettingsR1DMenu", "resource/ui/menus/hudsettings_r1d.menu", "#HUD_SETTINGS_R1D" )
 	AddMenu( "VoteMenu", "resource/ui/menus/vote.menu", "#START_VOTE" )
 	AddMenu( "VoteTargetMenu", "resource/ui/menus/votetarget.menu", "#VOTETYPE_TARGET" )
+	AddMenu( "SurvivalSkillsMenu", "resource/ui/menus/survival_skills.menu", "#TECHTREE_TEXT" )
 
 	AddMenu( "BlackMarketMenu", "resource/ui/menus/blackMarket.menu", "#SHOP_TITLE" )
 	AddMenu( "BlackMarketMainMenu", "resource/ui/menus/blackMarket_main.menu", "#SHOP_TITLE" )
@@ -1055,6 +1077,14 @@ function InitMenus()
 	AddMenu( "TitanLoadoutsMenu", "resource/ui/menus/titanloadouts.menu" )
 	AddMenu( "RankedPlayMenu", "resource/ui/menus/rankedplay.menu", "#RANKED_MENU_TITLE" )
 	AddSubmenu( "RankedInviteMenu", "resource/ui/menus/ranked_invite.menu" )
+	AddSubmenu( "ModeVariantAttritionMenu", "resource/ui/menus/mode_variant_attrition.menu" )
+	AddSubmenu( "ModeVariantCTFMenu", "resource/ui/menus/mode_variant_ctf.menu" )
+	AddSubmenu( "ModeVariantMFDMenu", "resource/ui/menus/mode_variant_mfd.menu" )
+	AddSubmenu( "ModeVariantLTSMenu", "resource/ui/menus/mode_variant_lts.menu" )
+	AddSubmenu( "ModeVariantPilotMenu", "resource/ui/menus/mode_variant_pilot.menu" )
+	AddSubmenu( "ModeVariantFFAMenu", "resource/ui/menus/mode_variant_ffa.menu" )
+	AddSubmenu( "ModeVariantTitanBrawlMenu", "resource/ui/menus/mode_variant_titanbrawl.menu" )
+	AddSubmenu( "ModeVariantSurvivalMenu", "resource/ui/menus/mode_variant_survival.menu" )
 	AddMenu( "RankedModesMenu", "resource/ui/menus/ranked_modes.menu" )
 	AddMenu( "RankedTiersMenu", "resource/ui/menus/rankedtiers.menu", "#RANKED_PLAY_RANKS_BUTTON" )
 	AddMenu( "RankedSeasonsMenu", "resource/ui/menus/rankedseasons.menu", "#RANKED_PLAY_SEASONS_BUTTON" )
@@ -1095,6 +1125,7 @@ function InitMenus()
 	InitMainMenu( GetMenu( "MainMenu" ) )
 
 	InitServerBrowserMenu( GetMenu( "ServerBrowserMenu" ) )
+	InitServerBrowserTilesMenu( GetMenu( "ServerBrowserTilesMenu" ) )
 
 	InitAddonsMenu( GetMenu( "Addons" ) )
 
@@ -1102,6 +1133,7 @@ function InitMenus()
 	InitHudSettingsR1DMenu( GetMenu( "HudSettingsR1DMenu" ) )
 	InitVoteMenu( GetMenu( "VoteMenu" ) )
 	InitVoteTargetMenu( GetMenu( "VoteTargetMenu" ) )
+	InitSurvivalSkillsMenu( GetMenu( "SurvivalSkillsMenu" ) )
 
 	// Intro
 	InitIntroMenu( GetMenu( "IntroMenu" ) )
@@ -1140,6 +1172,7 @@ function InitMenus()
 	// Private Match
 	InitMapsMenu()
 	InitModesMenu( GetMenu( "ModesMenu" ) )
+	InitModeVariantMenus()
 	InitMatchSettingsMenu( GetMenu( "MatchSettingsMenu" ) )
 
 	InitAdvocateLetterMenu()
@@ -1218,7 +1251,7 @@ function InitMenus()
 			button.Show()
 	}
 
-	AddEventHandlerToButtonClass( menu, "ServerBrowserButtonClass", UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "ServerBrowserMenu" ) ) )
+	AddEventHandlerToButtonClass( menu, "ServerBrowserButtonClass", UIE_CLICK, ServerBrowserButton_Activate )
 	AddEventHandlerToButtonClass( menu, "VoteButtonClass", UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "VoteMenu" ) ) )
 	AddEventHandlerToButtonClass( menu, "VoteTargetButtonClass", UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "VoteTargetMenu" ) ) )
 
@@ -1246,6 +1279,7 @@ function InitMenus()
 	AddEventHandlerToButtonClass( menu, "BtnTitanWeapons", UIE_CLICK, WeaponTitanStatsMenuHandler )
 	AddEventHandlerToButtonClass( menu, "BtnLevels", UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "ViewStats_Levels_Menu" ) ) )
 	AddEventHandlerToButtonClass( menu, "BtnMisc", UIE_CLICK, AdvanceMenuEventHandler( GetMenu( "ViewStats_Misc_Menu" ) ) )
+	AddEventHandlerToButtonClass( menu, "BtnAchievements", UIE_CLICK, OpenAchievementsMenu )
 
 	// Black Market
 	local menu = GetMenu( "BlackMarketMainMenu" )
@@ -1290,6 +1324,24 @@ function InitMenus()
 
 	//thread ToggleButtonStates( swchLookInvert )
 	InitChallengesMenu()
+}
+
+// The server browser style picked in the R1Delta settings (delta_server_browser_style): 1 the tile grid, 0 the classic list
+function GetServerBrowserMenu()
+{
+	if ( GetConVarInt( "delta_server_browser_style" ) == 1 )
+		return GetMenu( "ServerBrowserTilesMenu" )
+
+	return GetMenu( "ServerBrowserMenu" )
+}
+
+// Picks the browser when clicked, so a style change applies the next time it is opened
+function ServerBrowserButton_Activate( button )
+{
+	if ( button.IsLocked() )
+		return
+
+	AdvanceMenu( GetServerBrowserMenu() )
 }
 
 function AdvanceMenuEventHandler( menu )
@@ -1639,10 +1691,6 @@ function OpenMenuWrapper( menu, focusDefault )
 			OnOpenLobbyMenu()
 			break
 
-		case "Addons":
-			OnOpenAddonsMenu(menu)
-			break
-
 		case "InGameMenu":
 			OnOpenInGameMenu()
 			break
@@ -1683,10 +1731,6 @@ function OpenMenuWrapper( menu, focusDefault )
 			OnOpenMenu_BurnCardsPickCard()
 			break
 
-		case "BurnCards_InGame":
-			OnOpenMenu_BurnCardsInGame( menu )
-			break
-
 		case "BurnCards_filters":
 			OnOpenMenu_BurnCardsFilters()
 			break
@@ -1721,6 +1765,38 @@ function OpenMenuWrapper( menu, focusDefault )
 
 		case "RankedInviteMenu":
 			OnOpenRankedInviteMenu()
+			break
+
+		case "ModeVariantAttritionMenu":
+			OnOpenModeVariantMenu( "ModeVariantAttritionMenu" )
+			break
+
+		case "ModeVariantCTFMenu":
+			OnOpenModeVariantMenu( "ModeVariantCTFMenu" )
+			break
+
+		case "ModeVariantMFDMenu":
+			OnOpenModeVariantMenu( "ModeVariantMFDMenu" )
+			break
+
+		case "ModeVariantLTSMenu":
+			OnOpenModeVariantMenu( "ModeVariantLTSMenu" )
+			break
+
+		case "ModeVariantPilotMenu":
+			OnOpenModeVariantMenu( "ModeVariantPilotMenu" )
+			break
+
+		case "ModeVariantFFAMenu":
+			OnOpenModeVariantMenu( "ModeVariantFFAMenu" )
+			break
+
+		case "ModeVariantTitanBrawlMenu":
+			OnOpenModeVariantMenu( "ModeVariantTitanBrawlMenu" )
+			break
+
+		case "ModeVariantSurvivalMenu":
+			OnOpenModeVariantMenu( "ModeVariantSurvivalMenu" )
 			break
 
 		case "RankedPlayMenu":
@@ -1843,14 +1919,6 @@ function OpenMenuWrapper( menu, focusDefault )
 			OnOpenMatchSettingsMenu()
 			break
 
-		case "BlackMarketMainMenu":
-			OnOpenBlackMarketMainMenu()
-			break
-
-		case "BlackMarketMenu":
-			OnOpenBlackMarketMenu( menu )
-			break
-
 		case "RankedModesMenu":
 			OnOpenRankedModesMenu()
 			break
@@ -1863,23 +1931,16 @@ function OpenMenuWrapper( menu, focusDefault )
 			OnOpenServerBrowserMenu( menu );
 			break;
 
-		case "HudSettingsMenu":
-			OnOpenHudSettingsMenu( menu )
-			break
-
-		case "HudSettingsR1DMenu":
-			OnOpenHudSettingsR1DMenu( menu )
-			break
-
-		case "VoteMenu":
-			OnOpenVoteMenu( menu )
-			break
-
-		case "VoteTargetMenu":
-			OnOpenVoteTargetMenu( menu )
+		case "ServerBrowserTilesMenu":
+			OnOpenServerBrowserTilesMenu( menu )
 			break
 
 		default:
+			if ( "openFunc" in menu.s )
+			{
+				menu.s.openFunc.acall( [ menu.s.scope ] )
+				printt( "Called openFunc for:", menu.GetName() )
+			}
 			break
 	}
 }
@@ -1951,10 +2012,6 @@ function CloseMenuWrapper( menu )
 			OnCloseViewStatsLevels()
 			break
 
-		case "BurnCards_InGame":
-			OnCloseMenu_BurnCardsInGame()
-			break
-
 		case "BurnCards_pickcard":
 			OnCloseMenu_BurnCardPickCard()
 			break
@@ -1987,6 +2044,17 @@ function CloseMenuWrapper( menu )
 
 		case "RankedInviteMenu":
 			OnCloseRankedInviteMenu()
+			break
+
+		case "ModeVariantAttritionMenu":
+		case "ModeVariantCTFMenu":
+		case "ModeVariantMFDMenu":
+		case "ModeVariantLTSMenu":
+		case "ModeVariantPilotMenu":
+		case "ModeVariantFFAMenu":
+		case "ModeVariantTitanBrawlMenu":
+		case "ModeVariantSurvivalMenu":
+			OnCloseModeVariantMenus()
 			break
 
 		case "RankedPlayMenu":
@@ -2029,10 +2097,6 @@ function CloseMenuWrapper( menu )
 			OnCloseEditTitanLoadoutMenu()
 			break
 
-		case "BlackMarketMenu":
-			OnCloseBlackMarketMenu()
-			break
-
 		case "DecalSelectMenu":
 			OnCloseDecalSelectMenu()
 			break
@@ -2062,27 +2126,16 @@ function CloseMenuWrapper( menu )
 			OnCloseServerBrowserMenu( menu );
 			break;
 
-		case "Addons":
-			OnCloseAddonsMenu( menu )
-			break
-
-		case "HudSettingsMenu":
-			OnCloseHudSettingsMenu( menu )
-			break
-
-		case "HudSettingsR1DMenu":
-			OnCloseHudSettingsR1DMenu( menu )
-			break
-
-		case "VoteMenu":
-			OnCloseVoteMenu( menu )
-			break
-
-		case "VoteTargetMenu":
-			OnCloseVoteTargetMenu( menu )
+		case "ServerBrowserTilesMenu":
+			OnCloseServerBrowserTilesMenu( menu )
 			break
 
 		default:
+			if ( "closeFunc" in menu.s )
+			{
+				menu.s.closeFunc.acall( [ menu.s.scope ] )
+				printt( "Called closeFunc for:", menu.GetName() )
+			}
 			break
 	}
 }
@@ -2213,7 +2266,6 @@ function GetLocalizedNameFromItemType( type )
 		case itemType.TITAN_PASSIVE1:
 		case itemType.TITAN_PASSIVE2:
 			return "#ITEM_TYPE_TITAN_PASSIVE"
-		
 
 		case itemType.PILOT_PRIMARY_ATTACHMENT:
 			return "#ITEM_TYPE_WEAPON_ATTACHMENT"
@@ -2363,7 +2415,6 @@ function PopulateNewUnlockTables()
 	uiGlobal.newMeta[itemType.TITAN_DECAL] 					<- { parentRef = "edit_titans", newCount = 0, isNew = false, persArrayName = null }
 	uiGlobal.newMeta[itemType.TITAN_OS] 				    <- { parentRef = "edit_titans", newCount = 0, isNew = false, persArrayName = null }
 
-
 	PopulateNewUnlockTable( uiGlobal.newMeta, "newLoadoutItems", "loadoutItems" )
 	PopulateNewUnlockTable( uiGlobal.newMeta, "newChassis", "titanSetFile" )
 	PopulateNewUnlockTable( uiGlobal.newMeta, "newPilotPassives", "pilotPassive" )
@@ -2469,18 +2520,6 @@ function HasAnyNewItem( refType, parentRef = null )
 {
 	if (!("newMeta" in uiGlobal))
 		return false
-
-	/*local loop_max = MasterModdedTitans.len()
-	for( local E = 0; E < loop_max; E++ )
-	{
-		if( loop_max > 0 )
-		{
-			local t_a = MasterModdedTitans[ E ]
-			
-			if( refType == t_a.setfile )
-				return false
-		}
-	}*/
 	return (uiGlobal.newMeta[refType].newCount > 0)
 }
 
@@ -2534,6 +2573,10 @@ function ShouldShowBurnCardMenu()
 {
 	if ( GetActiveBurnCards().len() <= 0 )
 		return false
+
+	if ( GetConVarString( "mp_gamemode" ) == GUN_GAME )
+		return false
+
 	if ( GetGen() > 0 )
 		return true
 
@@ -2570,30 +2613,42 @@ function ShowButtonDescription( button )
 	SetElementsTextByClassname( uiGlobal.activeMenu, "MenuItemDescriptionClass", button.s.description )
 }
 
+function GetMapName()
+{
+	return GetActiveLevel()
+}
+Globalize( GetMapName )
+
 function AddMenuEventHandler( menu, event, func )
 {
-	menu.s.scope <- this
+	local eventFuncName
 
 	if ( event == eUIEvent.MENU_OPEN )
-	{
-		Assert( menu.s.openFunc == null )
-		menu.s.openFunc <- func
-	}
+		eventFuncName = "openFunc"
 	else if ( event == eUIEvent.MENU_CLOSE )
-	{
-		Assert( menu.s.closeFunc == null )
-		menu.s.closeFunc <- func
-	}
+		eventFuncName = "closeFunc"
 	else if ( event == eUIEvent.MENU_NAVIGATE_BACK )
-	{
-		Assert( menu.s.navBackFunc == null )
-		menu.s.navBackFunc <- func
-	}
+		eventFuncName = "navBackFunc"
 	else if ( event == eUIEvent.MENU_INPUT_MODE_CHANGED )
+		eventFuncName = "inputModeChangedFunc"
+	else
 	{
-		Assert( menu.s.inputModeChangedFunc == null )
-		menu.s.inputModeChangedFunc <- func
+		Assert( false, "Unsupported event passed to AddMenuEventHandler" )
+		return
 	}
+
+	if ( "scope" in menu.s )
+		Assert( menu.s.scope == this, "Menu event handlers must share a scope" )
+	else
+		menu.s.scope <- this
+
+	if ( eventFuncName in menu.s )
+	{
+		Assert( menu.s[ eventFuncName ] == func, "Menu already has a different handler for this event" )
+		return
+	}
+
+	menu.s[ eventFuncName ] <- func
 }
 
 thread main()

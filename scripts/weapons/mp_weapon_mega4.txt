@@ -256,12 +256,12 @@ WeaponData
 			"printname"   									"Piercer Cannon"
 			"charge_end_forces_fire"						"0"
 			"charge_time" 									"*3" 
-			"damage_near_distance"							"*2"
-			"damage_far_distance" 							"*2"
-			"damage_near_value"   							"*2"
-			"damage_far_value"								"*2"
-			"damage_near_value_titanarmor"					"*2"
-			"damage_far_value_titanarmor" 					"*2" 
+			"damage_near_distance"							"*3"
+			"damage_far_distance" 							"*3"
+			"damage_near_value"   							"*3"
+			"damage_far_value"								"*3"
+			"damage_near_value_titanarmor"					"*3"
+			"damage_far_value_titanarmor" 					"*3" 
 		}
 	}
 

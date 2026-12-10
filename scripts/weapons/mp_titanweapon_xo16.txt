@@ -288,8 +288,6 @@ WeaponData
 	"smart_ammo_locked_loop_sound"					"ShoulderRocket_Homing_TargetLocked"
 	"is_anti_titan"  							    "1"
 
-
-
 	Mods
 	{
 		accelerator
@@ -419,7 +417,7 @@ WeaponData
 		}
 	}
 
-CrosshairData
+	CrosshairData
 	{
 		BaseWeapon
 		{
